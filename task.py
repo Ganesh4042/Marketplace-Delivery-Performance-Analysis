@@ -118,6 +118,9 @@ def validate_order(row):
         if row["shipped_at"] < row["order_date"]:
             return "Shipping Before Order Date"
 
+    if row["delivered_at"].month != 5 or row["delivered_at"].year != 2026:
+        return "Outside May 2026"
+
     return "Valid"
 
 
@@ -127,21 +130,21 @@ rejected = df[df["validation_status"] != "Valid"].copy()
 
 cleaned = df[df["validation_status"] == "Valid"].copy()
 
-cleaned["actual_delivery_days"] = (
+cleaned["actual_transit_days"] = (
     cleaned["delivered_at"] - cleaned["shipped_at"]
 ).dt.days
 
 cleaned["sla_met"] = (
-    cleaned["actual_delivery_days"] <= cleaned["promised_days"]
+    cleaned["actual_transit_days"] <= cleaned["promised_days"]
 )
 
-cleaned["sla_status"] = cleaned["sla_met"].map({
+cleaned["delivery_status"] = cleaned["sla_met"].map({
     True: "On Time",
     False: "Late"
 })
 
 cleaned["delay_days"] = (
-    cleaned["actual_delivery_days"] - cleaned["promised_days"]
+    cleaned["actual_transit_days"] - cleaned["promised_days"]
 ).clip(lower=0)
 
 summary = cleaned.groupby("courier").agg(
@@ -179,8 +182,8 @@ print(cleaned[[
     "shipped_at",
     "delivered_at",
     "promised_days",
-    "actual_delivery_days",
-    "sla_status"
+    "actual_transit_days",
+    "delivery_status"
 ]].to_string(index=False))
 
 print("\nRejected Orders")
@@ -218,7 +221,7 @@ if not summary.empty:
         width=0.5
     )
 
-    plt.title("Courier-wise On-Time Delivery Rate")
+    plt.title("Courier-wise On-Time Delivery Rate - May 2026")
     plt.xlabel("Courier")
     plt.ylabel("On-Time Delivery Rate (%)")
     plt.ylim(0, 110)
@@ -262,7 +265,7 @@ if not summary.empty:
         width=0.5
     )
 
-    plt.title("On-Time vs Late Deliveries by Courier")
+    plt.title("On-Time vs Late Deliveries by Courier - May 2026")
     plt.xlabel("Courier")
     plt.ylabel("Number of Orders")
 
